@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from '@lucide/vue'
+import { GripVertical, Pencil, Trash2 } from '@lucide/vue'
 import TaskPriorityIcon from '@/components/TaskPriorityIcon.vue'
 import type { Task, TaskList } from '@/domain/types'
 import { fa } from '@/locales/fa'
@@ -14,16 +14,16 @@ defineProps<{
   tags: string[]
   selectable?: boolean
   selected?: boolean
-  canMoveUp?: boolean
-  canMoveDown?: boolean
+  reorderable?: boolean
 }>()
 
 const emit = defineEmits<{
   toggle: []
   edit: []
   remove: []
-  move: [direction: -1 | 1]
   select: []
+  reorderDragStart: [event: DragEvent]
+  reorderDragEnd: []
 }>()
 
 const today = todayDueOn()
@@ -44,6 +44,18 @@ const today = todayDueOn()
         @change="emit('select')"
       />
     </label>
+    <button
+      v-if="reorderable"
+      type="button"
+      class="mt-1 grid size-11 shrink-0 touch-none cursor-grab place-items-center text-muted active:cursor-grabbing"
+      :aria-label="fa.task.reorderHandle"
+      draggable="true"
+      @click.stop
+      @dragstart="emit('reorderDragStart', $event)"
+      @dragend="emit('reorderDragEnd')"
+    >
+      <GripVertical :size="18" :stroke-width="1.75" aria-hidden="true" />
+    </button>
     <button
       type="button"
       role="checkbox"
@@ -81,24 +93,6 @@ const today = todayDueOn()
         <Pencil :size="18" :stroke-width="1.75" aria-hidden="true" />
       </button>
       <TaskPriorityIcon :priority="task.priority" />
-      <button
-        v-if="canMoveUp"
-        type="button"
-        class="grid size-11 place-items-center text-muted"
-        :aria-label="fa.task.moveUp"
-        @click="emit('move', -1)"
-      >
-        <ArrowUp :size="18" :stroke-width="1.75" aria-hidden="true" />
-      </button>
-      <button
-        v-if="canMoveDown"
-        type="button"
-        class="grid size-11 place-items-center text-muted"
-        :aria-label="fa.task.moveDown"
-        @click="emit('move', 1)"
-      >
-        <ArrowDown :size="18" :stroke-width="1.75" aria-hidden="true" />
-      </button>
     </div>
   </article>
 </template>

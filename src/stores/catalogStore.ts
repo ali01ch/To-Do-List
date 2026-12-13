@@ -524,24 +524,39 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
-  async function moveTask(id: string, direction: -1 | 1, orderedIds: string[]): Promise<void> {
-    const index = orderedIds.indexOf(id)
-    const otherId = orderedIds[index + direction]
-    if (!otherId) return
-    const current = tasks.value.find((task) => task.id === id)
-    const other = tasks.value.find((task) => task.id === otherId)
-    if (!current || !other) return
-    const currentOrder = current.sortOrder
-    const otherOrder = other.sortOrder === currentOrder ? currentOrder + direction : other.sortOrder
+  async function reorderTasksInDisplayOrder(orderedIds: string[]): Promise<void> {
+    if (orderedIds.length < 2) return
+    const tasksInOrder = orderedIds
+      .map((id) => tasks.value.find((item) => item.id === id))
+      .filter((item): item is Task => Boolean(item))
+    if (tasksInOrder.length !== orderedIds.length) return
+
+    const sortOrders = tasksInOrder.map((item) => item.sortOrder).sort((left, right) => left - right)
+    const previous = new Map(tasksInOrder.map((item) => [item.id, item.sortOrder]))
+    const patches: { id: string; sortOrder: number }[] = []
+
+    for (let index = 0; index < orderedIds.length; index += 1) {
+      const id = orderedIds[index]
+      if (!id) continue
+      const newOrder = sortOrders[index]
+      if (newOrder === undefined) continue
+      const task = tasks.value.find((item) => item.id === id)
+      if (task && task.sortOrder !== newOrder) {
+        task.sortOrder = newOrder
+        patches.push({ id, sortOrder: newOrder })
+      }
+    }
+    if (patches.length === 0) return
+
     actionError.value = null
     try {
-      const [savedCurrent, savedOther] = await Promise.all([
-        taskRepository.update(current.id, { sortOrder: otherOrder }),
-        taskRepository.update(other.id, { sortOrder: currentOrder }),
-      ])
-      replaceTask(savedCurrent)
-      replaceTask(savedOther)
+      const saved = await Promise.all(patches.map((patch) => taskRepository.update(patch.id, { sortOrder: patch.sortOrder })))
+      for (const task of saved) replaceTask(task)
     } catch (error) {
+      for (const [id, sortOrder] of previous) {
+        const task = tasks.value.find((item) => item.id === id)
+        if (task) task.sortOrder = sortOrder
+      }
       actionError.value = toDataError(error).code
     }
   }
@@ -830,7 +845,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     confirmPendingDelete,
     completeTasks,
     duplicateTask,
-    moveTask,
+    reorderTasksInDisplayOrder,
     createList,
     updateList,
     setListArchived,

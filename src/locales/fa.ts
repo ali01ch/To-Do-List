@@ -134,6 +134,7 @@ export const fa = {
     remove: 'حذف',
     moveUp: 'انتقال به بالا',
     moveDown: 'انتقال به پایین',
+    reorderHandle: 'کشیدن برای جابه‌جایی',
     close: 'بستن',
     overdue: 'عقب‌افتاده',
     doneToday: 'انجام‌شده امروز',
