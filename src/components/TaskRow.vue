@@ -15,6 +15,7 @@ defineProps<{
   selectable?: boolean
   selected?: boolean
   reorderable?: boolean
+  dragging?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,8 +23,7 @@ const emit = defineEmits<{
   edit: []
   remove: []
   select: []
-  reorderDragStart: [event: DragEvent]
-  reorderDragEnd: []
+  reorderPointerDown: [event: PointerEvent]
 }>()
 
 const today = todayDueOn()
@@ -31,8 +31,13 @@ const today = todayDueOn()
 
 <template>
   <article
-    class="flex cursor-pointer items-start gap-2 rounded-2xl border border-line bg-surface px-3 py-3"
-    :class="task.completedAt ? 'opacity-70' : ''"
+    class="flex cursor-pointer items-start gap-2 rounded-2xl border bg-surface px-3 py-3 transition-[box-shadow,transform,border-color,opacity]"
+    :class="[
+      dragging
+        ? 'relative z-20 scale-[1.02] border-accent bg-surface shadow-[var(--shadow)] ring-2 ring-accent/35'
+        : 'border-line',
+      task.completedAt ? 'opacity-70' : '',
+    ]"
     @click="emit('toggle')"
   >
     <label v-if="selectable" class="mt-1 flex size-11 shrink-0 items-center justify-center" @click.stop>
@@ -48,11 +53,10 @@ const today = todayDueOn()
       v-if="reorderable"
       type="button"
       class="mt-1 grid size-11 shrink-0 touch-none cursor-grab place-items-center text-muted active:cursor-grabbing"
+      :class="dragging ? 'text-accent' : ''"
       :aria-label="fa.task.reorderHandle"
-      draggable="true"
       @click.stop
-      @dragstart="emit('reorderDragStart', $event)"
-      @dragend="emit('reorderDragEnd')"
+      @pointerdown="emit('reorderPointerDown', $event)"
     >
       <GripVertical :size="18" :stroke-width="1.75" aria-hidden="true" />
     </button>

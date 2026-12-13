@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed } from 'vue'
 import type { Task } from '@/domain/types'
 import TaskRow from '@/components/TaskRow.vue'
+import { usePointerListReorder } from '@/composables/usePointerListReorder'
 import { useCatalogStore } from '@/stores/catalogStore'
-import { reorderIds } from '@/utils/reorderIds'
 
 const props = defineProps<{
   tasks: Task[]
@@ -17,8 +17,21 @@ const emit = defineEmits<{
 }>()
 
 const catalog = useCatalogStore()
-const draggingId = ref<string | null>(null)
-const dragOverId = ref<string | null>(null)
+
+const { activeIds, draggingId, blockPointerClick, beginReorder } = usePointerListReorder(
+  () => props.tasks.map((item) => item.id),
+  {
+    enabled: () => Boolean(props.reorder),
+    onCommit: (ids) => {
+      void catalog.reorderTasksInDisplayOrder(ids)
+    },
+  },
+)
+
+const displayTasks = computed(() => {
+  const byId = new Map(props.tasks.map((task) => [task.id, task]))
+  return activeIds.value.map((id) => byId.get(id)).filter((task): task is Task => Boolean(task))
+})
 
 function tagNames(task: Task): string[] {
   return (catalog.tagsByTask.get(task.id) ?? [])
@@ -30,57 +43,25 @@ function listOf(task: Task) {
   return catalog.lists.find((list) => list.id === task.listId)
 }
 
-function onDragStart(event: DragEvent, id: string): void {
-  if (!props.reorder) return
-  draggingId.value = id
-  const transfer = event.dataTransfer
-  if (!transfer) return
-  transfer.setData('text/plain', id)
-  transfer.effectAllowed = 'move'
-}
-
-function onDragEnd(): void {
-  draggingId.value = null
-  dragOverId.value = null
-}
-
-function onDragOver(event: DragEvent, id: string): void {
-  if (!props.reorder || !draggingId.value || draggingId.value === id) return
-  event.preventDefault()
-  dragOverId.value = id
-}
-
-function onDragLeave(id: string): void {
-  if (dragOverId.value === id) dragOverId.value = null
-}
-
-function onDrop(event: DragEvent, targetId: string): void {
-  if (!props.reorder) return
-  event.preventDefault()
-  const draggedId = draggingId.value ?? event.dataTransfer?.getData('text/plain') ?? ''
-  onDragEnd()
-  if (!draggedId) return
-  const ids = props.tasks.map((item) => item.id)
-  const next = reorderIds(ids, draggedId, targetId)
-  if (next) void catalog.reorderTasksInDisplayOrder(next)
+function onToggle(id: string): void {
+  if (blockPointerClick.value) return
+  catalog.requestToggleComplete(id)
 }
 </script>
 
 <template>
-  <ul class="mt-3 space-y-2">
+  <TransitionGroup
+    name="task-sort"
+    tag="ul"
+    data-reorder-list
+    class="mt-3 flex flex-col gap-2"
+    :class="draggingId ? 'touch-none select-none' : ''"
+  >
     <li
-      v-for="task in tasks"
+      v-for="task in displayTasks"
       :key="task.id"
-      class="rounded-2xl transition-[box-shadow,opacity]"
-      :class="[
-        draggingId === task.id ? 'opacity-55' : '',
-        dragOverId === task.id && draggingId !== task.id
-          ? 'shadow-[inset_0_0_0_2px_var(--accent)]'
-          : '',
-      ]"
-      @dragover="onDragOver($event, task.id)"
-      @dragleave="onDragLeave(task.id)"
-      @drop="onDrop($event, task.id)"
+      data-reorder-row
+      class="rounded-2xl"
     >
       <TaskRow
         :task="task"
@@ -89,13 +70,19 @@ function onDrop(event: DragEvent, targetId: string): void {
         :selectable="selectable"
         :selected="selectedIds?.includes(task.id)"
         :reorderable="reorder"
-        @toggle="catalog.requestToggleComplete(task.id)"
+        :dragging="draggingId === task.id"
+        @toggle="onToggle(task.id)"
         @edit="catalog.openEdit(task.id)"
         @remove="catalog.requestRemoveTask(task.id)"
         @select="emit('select', task.id)"
-        @reorder-drag-start="onDragStart($event, task.id)"
-        @reorder-drag-end="onDragEnd"
+        @reorder-pointer-down="beginReorder($event, task.id)"
       />
     </li>
-  </ul>
+  </TransitionGroup>
 </template>
+
+<style scoped>
+:deep(.task-sort-move) {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+</style>

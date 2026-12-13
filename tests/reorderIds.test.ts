@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { reorderIds } from '@/utils/reorderIds'
+import { moveIdToIndex, reorderIds } from '@/utils/reorderIds'
+
+describe('moveIdToIndex', () => {
+  it('inserts the id at the requested index', () => {
+    expect(moveIdToIndex(['a', 'b', 'c'], 'c', 0)).toEqual(['c', 'a', 'b'])
+    expect(moveIdToIndex(['a', 'b', 'c'], 'a', 2)).toEqual(['b', 'c', 'a'])
+  })
+})
 
 describe('reorderIds', () => {
   it('moves an id to the target position', () => {
