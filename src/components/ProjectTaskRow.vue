@@ -24,7 +24,7 @@ const emit = defineEmits<{
     <button
       type="button"
       role="checkbox"
-      class="mt-1 grid size-11 shrink-0 place-items-center rounded-full border border-line"
+      class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-line text-xs leading-none"
       :class="task.completedAt ? 'bg-accent text-accent-ink' : 'bg-surface'"
       :aria-checked="task.completedAt ? 'true' : 'false'"
       :aria-label="task.completedAt ? fa.task.uncomplete : fa.task.complete"

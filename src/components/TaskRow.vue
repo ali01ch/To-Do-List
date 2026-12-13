@@ -41,32 +41,19 @@ const today = todayDueOn()
     ]"
     @click="emit('toggle')"
   >
-    <label v-if="selectable" class="mt-1 flex size-11 shrink-0 items-center justify-center" @click.stop>
+    <label v-if="selectable" class="mt-0.5 flex size-9 shrink-0 items-center justify-center" @click.stop>
       <input
         type="checkbox"
-        class="size-5 accent-accent"
+        class="size-4 accent-accent"
         :checked="selected"
         :aria-label="fa.task.selected"
         @change="emit('select')"
       />
     </label>
     <button
-      v-if="reorderable"
-      type="button"
-      class="mt-1 grid size-11 shrink-0 cursor-grab touch-manipulation place-items-center text-muted select-none active:cursor-grabbing"
-      :class="[
-        dragging || reorderHolding ? 'touch-none scale-110 text-accent' : '',
-      ]"
-      :aria-label="fa.task.reorderHandle"
-      @click.stop
-      @pointerdown="emit('reorderPointerDown', $event)"
-    >
-      <GripVertical :size="18" :stroke-width="1.75" aria-hidden="true" />
-    </button>
-    <button
       type="button"
       role="checkbox"
-      class="mt-1 grid size-11 shrink-0 place-items-center rounded-full border border-line"
+      class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-line text-xs leading-none"
       :class="task.completedAt ? 'bg-accent text-accent-ink' : 'bg-surface'"
       :aria-checked="task.completedAt ? 'true' : 'false'"
       :aria-label="task.completedAt ? fa.task.uncomplete : fa.task.complete"
@@ -101,5 +88,16 @@ const today = todayDueOn()
       </button>
       <TaskPriorityIcon :priority="task.priority" />
     </div>
+    <button
+      v-if="reorderable"
+      type="button"
+      class="mt-0.5 grid size-9 shrink-0 cursor-grab touch-manipulation place-items-center text-muted select-none active:cursor-grabbing"
+      :class="dragging || reorderHolding ? 'touch-none scale-110 text-accent' : ''"
+      :aria-label="fa.task.reorderHandle"
+      @click.stop
+      @pointerdown="emit('reorderPointerDown', $event)"
+    >
+      <GripVertical :size="16" :stroke-width="1.75" aria-hidden="true" />
+    </button>
   </article>
 </template>
