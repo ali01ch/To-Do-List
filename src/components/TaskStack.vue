@@ -18,7 +18,7 @@ const emit = defineEmits<{
 
 const catalog = useCatalogStore()
 
-const { activeIds, draggingId, blockPointerClick, beginReorder } = usePointerListReorder(
+const { activeIds, draggingId, pendingReorderId, blockPointerClick, beginReorder } = usePointerListReorder(
   () => props.tasks.map((item) => item.id),
   {
     enabled: () => Boolean(props.reorder),
@@ -71,6 +71,7 @@ function onToggle(id: string): void {
         :selected="selectedIds?.includes(task.id)"
         :reorderable="reorder"
         :dragging="draggingId === task.id"
+        :reorder-holding="pendingReorderId === task.id"
         @toggle="onToggle(task.id)"
         @edit="catalog.openEdit(task.id)"
         @remove="catalog.requestRemoveTask(task.id)"

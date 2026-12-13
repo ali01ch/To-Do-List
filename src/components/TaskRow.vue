@@ -16,6 +16,7 @@ defineProps<{
   selected?: boolean
   reorderable?: boolean
   dragging?: boolean
+  reorderHolding?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -52,8 +53,11 @@ const today = todayDueOn()
     <button
       v-if="reorderable"
       type="button"
-      class="mt-1 grid size-11 shrink-0 touch-none cursor-grab place-items-center text-muted active:cursor-grabbing"
-      :class="dragging ? 'text-accent' : ''"
+      class="mt-1 grid size-11 shrink-0 cursor-grab touch-pan-y place-items-center text-muted active:cursor-grabbing"
+      :class="[
+        dragging ? 'text-accent touch-none' : '',
+        reorderHolding ? 'scale-110 text-accent' : '',
+      ]"
       :aria-label="fa.task.reorderHandle"
       @click.stop
       @pointerdown="emit('reorderPointerDown', $event)"
