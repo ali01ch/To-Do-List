@@ -1,5 +1,5 @@
 import { computed, onUnmounted, ref } from 'vue'
-import { reorderSessionActive } from '@/composables/reorderSession'
+import { reorderScrollLocked, reorderSessionActive } from '@/composables/reorderSession'
 import { moveIdToIndex } from '@/utils/reorderIds'
 
 const HOLD_MS_TOUCH = 520
@@ -40,6 +40,9 @@ export function usePointerListReorder(
   let listRoot: HTMLElement | null = null
   let scrollContainer: HTMLElement | null = null
   let scrollOverflowBefore = ''
+  let scrollTouchActionBefore = ''
+  let scrollOverscrollBefore = ''
+  let scrollTouchMoveBlocker: ((event: TouchEvent) => void) | null = null
   let startOrder: string[] = []
   let moved = false
   let cleanupListeners: (() => void) | null = null
@@ -128,21 +131,41 @@ export function usePointerListReorder(
   }
 
   function onTouchMoveWhileDragging(event: TouchEvent): void {
-    if (!draggingId.value) return
+    if (!reorderScrollLocked.value) return
     event.preventDefault()
   }
 
   function lockScrollContainer(): void {
-    scrollContainer = scrollParent(listRoot)
+    scrollContainer = scrollParent(listRoot) ?? document.getElementById('main')
     if (!scrollContainer) return
     scrollOverflowBefore = scrollContainer.style.overflow
+    scrollTouchActionBefore = scrollContainer.style.touchAction
+    scrollOverscrollBefore = scrollContainer.style.overscrollBehavior
     scrollContainer.style.overflow = 'hidden'
+    scrollContainer.style.touchAction = 'none'
+    scrollContainer.style.overscrollBehavior = 'none'
+
+    scrollTouchMoveBlocker = (event: TouchEvent) => {
+      if (reorderScrollLocked.value) event.preventDefault()
+    }
+    scrollContainer.addEventListener('touchmove', scrollTouchMoveBlocker, { passive: false })
   }
 
   function unlockScrollContainer(): void {
-    if (scrollContainer) scrollContainer.style.overflow = scrollOverflowBefore
+    if (scrollContainer && scrollTouchMoveBlocker) {
+      scrollContainer.removeEventListener('touchmove', scrollTouchMoveBlocker)
+    }
+    scrollTouchMoveBlocker = null
+    if (scrollContainer) {
+      scrollContainer.style.overflow = scrollOverflowBefore
+      scrollContainer.style.touchAction = scrollTouchActionBefore
+      scrollContainer.style.overscrollBehavior = scrollOverscrollBefore
+    }
     scrollContainer = null
     scrollOverflowBefore = ''
+    scrollTouchActionBefore = ''
+    scrollOverscrollBefore = ''
+    reorderScrollLocked.value = false
   }
 
   function releaseCapture(): void {
@@ -230,6 +253,7 @@ export function usePointerListReorder(
     pendingReorderId.value = null
     draggingId.value = id
     previewIds.value = [...startOrder]
+    reorderScrollLocked.value = true
     lockScrollContainer()
     document.body.style.userSelect = 'none'
     document.body.style.touchAction = 'none'

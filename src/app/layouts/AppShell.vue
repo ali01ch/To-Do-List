@@ -12,6 +12,7 @@ import PwaUpdateBanner from '@/components/PwaUpdateBanner.vue'
 import ProjectTaskSheet from '@/components/ProjectTaskSheet.vue'
 import TaskSheet from '@/components/TaskSheet.vue'
 import { checkForAppUpdate } from '@/composables/usePwaUpdate'
+import { reorderScrollLocked } from '@/composables/reorderSession'
 import { usePullToRefresh } from '@/composables/usePullToRefresh'
 import { errorText, fa } from '@/locales/fa'
 import { useAppStore } from '@/stores/appStore'
@@ -155,6 +156,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           id="main"
           ref="mainEl"
           class="mx-auto min-h-0 w-full max-w-[40rem] flex-1 overflow-y-auto overscroll-y-contain px-4 pt-6 pb-6 lg:overflow-visible lg:px-8 lg:pt-10 lg:pb-16"
+          :class="reorderScrollLocked ? 'touch-none overflow-hidden overscroll-none lg:overflow-hidden' : ''"
         >
           <div
             class="flex flex-col items-center justify-end overflow-hidden text-xs text-muted transition-[height] duration-150 ease-out lg:hidden"
