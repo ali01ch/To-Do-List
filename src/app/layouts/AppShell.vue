@@ -146,16 +146,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </aside>
 
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header
-          class="shrink-0 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur lg:hidden"
-          :style="{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }"
-        >
-          <BrandMark />
-        </header>
         <main
           id="main"
           ref="mainEl"
-          class="mx-auto min-h-0 w-full max-w-[40rem] flex-1 overflow-y-auto overscroll-y-contain px-4 pt-6 pb-6 lg:overflow-visible lg:px-8 lg:pt-10 lg:pb-16"
+          class="mx-auto min-h-0 w-full max-w-[40rem] flex-1 overflow-y-auto overscroll-y-contain px-4 pb-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:overflow-visible lg:px-8 lg:pt-10 lg:pb-16"
           :class="reorderScrollLocked ? 'touch-none overflow-hidden overscroll-none lg:overflow-hidden' : ''"
         >
           <div
