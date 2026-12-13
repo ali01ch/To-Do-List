@@ -55,7 +55,10 @@ function onToggle(id: string): void {
     tag="ul"
     data-reorder-list
     class="mt-3 flex flex-col gap-2"
-    :class="draggingId ? 'touch-none select-none' : ''"
+    :class="[
+      draggingId || pendingReorderId ? 'reorder-active' : '',
+      draggingId ? 'touch-none select-none' : '',
+    ]"
   >
     <li
       v-for="task in displayTasks"
@@ -85,5 +88,9 @@ function onToggle(id: string): void {
 <style scoped>
 :deep(.task-sort-move) {
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reorder-active :deep(.task-sort-move) {
+  transition: none !important;
 }
 </style>

@@ -53,10 +53,9 @@ const today = todayDueOn()
     <button
       v-if="reorderable"
       type="button"
-      class="mt-1 grid size-11 shrink-0 cursor-grab touch-pan-y place-items-center text-muted active:cursor-grabbing"
+      class="mt-1 grid size-11 shrink-0 cursor-grab touch-manipulation place-items-center text-muted select-none active:cursor-grabbing"
       :class="[
-        dragging ? 'text-accent touch-none' : '',
-        reorderHolding ? 'scale-110 text-accent' : '',
+        dragging || reorderHolding ? 'touch-none scale-110 text-accent' : '',
       ]"
       :aria-label="fa.task.reorderHandle"
       @click.stop

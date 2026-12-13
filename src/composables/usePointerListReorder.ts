@@ -1,11 +1,13 @@
 import { computed, onUnmounted, ref } from 'vue'
+import { reorderSessionActive } from '@/composables/reorderSession'
 import { moveIdToIndex } from '@/utils/reorderIds'
 
-const HOLD_MS_TOUCH = 480
+const HOLD_MS_TOUCH = 520
 const HOLD_MS_MOUSE = 340
-const CANCEL_MOVE_PX = 14
-const AUTO_SCROLL_ZONE_PX = 72
-const AUTO_SCROLL_MAX_STEP = 16
+const CANCEL_SCROLL_PX_TOUCH = 30
+const CANCEL_SCROLL_PX_MOUSE = 18
+const AUTO_SCROLL_ZONE_PX = 80
+const AUTO_SCROLL_MAX_STEP = 18
 
 function scrollParent(element: HTMLElement | null): HTMLElement | null {
   let node = element?.parentElement ?? null
@@ -15,6 +17,12 @@ function scrollParent(element: HTMLElement | null): HTMLElement | null {
     node = node.parentElement
   }
   return null
+}
+
+function isScrollCancel(pointerType: string, dx: number, dy: number): boolean {
+  const limit = pointerType === 'touch' ? CANCEL_SCROLL_PX_TOUCH : CANCEL_SCROLL_PX_MOUSE
+  if (Math.abs(dy) < limit) return false
+  return Math.abs(dy) >= Math.abs(dx) * 1.15
 }
 
 export function usePointerListReorder(
@@ -31,19 +39,28 @@ export function usePointerListReorder(
 
   let listRoot: HTMLElement | null = null
   let scrollContainer: HTMLElement | null = null
+  let scrollOverflowBefore = ''
   let startOrder: string[] = []
   let moved = false
   let cleanupListeners: (() => void) | null = null
   let clickBlockTimer = 0
   let holdTimer = 0
   let autoScrollFrame = 0
+  let dragMoveFrame = 0
+  let pendingMoveY = 0
   let lastPointerY = 0
   let pendingTaskId: string | null = null
   let activePointerId: number | null = null
+  let activePointerType = 'mouse'
+  let captureTarget: HTMLElement | null = null
   let startX = 0
   let startY = 0
 
   const activeIds = computed(() => previewIds.value ?? [...sourceIds()])
+
+  function setSessionActive(active: boolean): void {
+    reorderSessionActive.value = active
+  }
 
   function rowIndexAt(clientY: number): number {
     if (!listRoot) return 0
@@ -85,18 +102,60 @@ export function usePointerListReorder(
     if (!autoScrollFrame) autoScrollFrame = window.requestAnimationFrame(tickAutoScroll)
   }
 
-  function onDragMove(event: PointerEvent): void {
-    if (!draggingId.value || event.pointerId !== activePointerId) return
-    event.preventDefault()
-    lastPointerY = event.clientY
+  function applyDragMove(clientY: number): void {
+    if (!draggingId.value) return
+    lastPointerY = clientY
     const current = previewIds.value ?? startOrder
-    const targetIndex = rowIndexAt(event.clientY)
+    const targetIndex = rowIndexAt(clientY)
     const next = moveIdToIndex(current, draggingId.value, targetIndex)
     if (next.join(',') !== current.join(',')) {
       previewIds.value = next
       moved = true
     }
     queueAutoScroll()
+  }
+
+  function onDragMove(event: PointerEvent): void {
+    if (!draggingId.value || event.pointerId !== activePointerId) return
+    event.preventDefault()
+    pendingMoveY = event.clientY
+    if (!dragMoveFrame) {
+      dragMoveFrame = window.requestAnimationFrame(() => {
+        dragMoveFrame = 0
+        applyDragMove(pendingMoveY)
+      })
+    }
+  }
+
+  function onTouchMoveWhileDragging(event: TouchEvent): void {
+    if (!draggingId.value) return
+    event.preventDefault()
+  }
+
+  function lockScrollContainer(): void {
+    scrollContainer = scrollParent(listRoot)
+    if (!scrollContainer) return
+    scrollOverflowBefore = scrollContainer.style.overflow
+    scrollContainer.style.overflow = 'hidden'
+  }
+
+  function unlockScrollContainer(): void {
+    if (scrollContainer) scrollContainer.style.overflow = scrollOverflowBefore
+    scrollContainer = null
+    scrollOverflowBefore = ''
+  }
+
+  function releaseCapture(): void {
+    if (captureTarget && activePointerId !== null) {
+      try {
+        if (captureTarget.hasPointerCapture(activePointerId)) {
+          captureTarget.releasePointerCapture(activePointerId)
+        }
+      } catch {
+        // ignore release errors when the pointer is already gone
+      }
+    }
+    captureTarget = null
   }
 
   function clearDragStyles(): void {
@@ -107,21 +166,27 @@ export function usePointerListReorder(
   function finishDragSession(commit: boolean): void {
     window.clearTimeout(holdTimer)
     stopAutoScroll()
+    if (dragMoveFrame) {
+      window.cancelAnimationFrame(dragMoveFrame)
+      dragMoveFrame = 0
+    }
     cleanupListeners?.()
     cleanupListeners = null
+    releaseCapture()
+    unlockScrollContainer()
     clearDragStyles()
+    setSessionActive(false)
 
     const wasDragging = draggingId.value !== null
     const final = previewIds.value
     const hadMoved = moved
-    const orderAtStart = startOrder
+    const orderAtStart = [...startOrder]
 
     draggingId.value = null
     previewIds.value = null
     pendingReorderId.value = null
     pendingTaskId = null
     listRoot = null
-    scrollContainer = null
     activePointerId = null
     startOrder = []
     moved = false
@@ -135,7 +200,7 @@ export function usePointerListReorder(
       window.clearTimeout(clickBlockTimer)
       clickBlockTimer = window.setTimeout(() => {
         blockPointerClick.value = false
-      }, 280)
+      }, 320)
     }
   }
 
@@ -145,14 +210,17 @@ export function usePointerListReorder(
       if (activePointerId !== null && event.pointerId !== activePointerId) return
       finishDragSession(true)
     }
+    const onTouchMove = (event: TouchEvent) => onTouchMoveWhileDragging(event)
 
     window.addEventListener('pointermove', onMove, { passive: false })
     window.addEventListener('pointerup', onEnd)
     window.addEventListener('pointercancel', onEnd)
+    document.addEventListener('touchmove', onTouchMove, { passive: false })
     cleanupListeners = () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onEnd)
       window.removeEventListener('pointercancel', onEnd)
+      document.removeEventListener('touchmove', onTouchMove)
     }
   }
 
@@ -162,11 +230,25 @@ export function usePointerListReorder(
     pendingReorderId.value = null
     draggingId.value = id
     previewIds.value = [...startOrder]
-    scrollContainer = scrollParent(listRoot)
+    lockScrollContainer()
     document.body.style.userSelect = 'none'
     document.body.style.touchAction = 'none'
+
+    if (captureTarget && activePointerId !== null) {
+      try {
+        captureTarget.setPointerCapture(activePointerId)
+      } catch {
+        // some browsers reject capture on buttons; pointer listeners still run
+      }
+    }
+
+    if (activePointerType === 'touch' && 'vibrate' in navigator) {
+      navigator.vibrate(12)
+    }
+
     cleanupListeners?.()
     attachDragListeners()
+    applyDragMove(lastPointerY)
   }
 
   function beginReorder(event: PointerEvent, id: string): void {
@@ -176,22 +258,26 @@ export function usePointerListReorder(
     listRoot = (event.target as HTMLElement | null)?.closest('[data-reorder-list]') ?? null
     if (!listRoot) return
 
+    captureTarget = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
     moved = false
     startOrder = [...sourceIds()]
     pendingTaskId = id
     pendingReorderId.value = id
     activePointerId = event.pointerId
+    activePointerType = event.pointerType
     startX = event.clientX
     startY = event.clientY
     lastPointerY = event.clientY
+    setSessionActive(true)
 
     const holdMs = event.pointerType === 'touch' ? HOLD_MS_TOUCH : HOLD_MS_MOUSE
 
     const onPendingMove = (pointerEvent: PointerEvent) => {
       if (pointerEvent.pointerId !== activePointerId || pendingTaskId !== id) return
+      lastPointerY = pointerEvent.clientY
       const dx = pointerEvent.clientX - startX
       const dy = pointerEvent.clientY - startY
-      if (dx * dx + dy * dy >= CANCEL_MOVE_PX * CANCEL_MOVE_PX) {
+      if (isScrollCancel(activePointerType, dx, dy)) {
         finishDragSession(false)
       }
     }

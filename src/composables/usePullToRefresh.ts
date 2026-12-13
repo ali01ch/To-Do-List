@@ -1,4 +1,5 @@
 import { nextTick, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { reorderSessionActive } from '@/composables/reorderSession'
 
 export function usePullToRefresh(
   scrollEl: Ref<HTMLElement | null>,
@@ -12,6 +13,7 @@ export function usePullToRefresh(
   let attached: HTMLElement | null = null
 
   function onTouchStart(event: TouchEvent): void {
+    if (reorderSessionActive.value) return
     const el = scrollEl.value
     if (!el || refreshing.value || el.scrollTop > 0) return
     startY = event.touches[0]?.clientY ?? 0
@@ -19,6 +21,7 @@ export function usePullToRefresh(
   }
 
   function onTouchMove(event: TouchEvent): void {
+    if (reorderSessionActive.value) return
     if (!tracking || refreshing.value) return
     const el = scrollEl.value
     if (!el || el.scrollTop > 0) {
