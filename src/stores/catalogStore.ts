@@ -39,11 +39,13 @@ export type EditorState = { mode: 'create'; title: string; dueOn: string | null;
 
 export type ProjectTaskEditorState = { mode: 'edit'; taskId: string }
 
-interface PendingProjectTaskToggle {
+interface PendingTaskToggle {
   id: string
   label: string
   completing: boolean
 }
+
+type PendingProjectTaskToggle = PendingTaskToggle
 
 export type PendingDelete =
   | { kind: 'task'; id: string; label: string }
@@ -77,13 +79,44 @@ export const useCatalogStore = defineStore('catalog', () => {
   const notice = ref<string | null>(null)
   const pendingDelete = ref<PendingDelete | null>(null)
   const deleteBusy = ref(false)
+  const pendingTaskToggle = ref<PendingTaskToggle | null>(null)
+  const taskToggleBusy = ref(false)
   const pendingProjectTaskToggle = ref<PendingProjectTaskToggle | null>(null)
   const projectTaskToggleBusy = ref(false)
   let createLock = false
   let undoTimer = 0
   let noticeTimer = 0
   let resolvePendingDelete: ((confirmed: boolean) => void) | null = null
+  let resolvePendingTaskToggle: ((confirmed: boolean) => void) | null = null
   let resolvePendingProjectTaskToggle: ((confirmed: boolean) => void) | null = null
+
+  function dismissPendingConfirmDialogs(): void {
+    if (resolvePendingDelete) resolvePendingDelete(false)
+    resolvePendingDelete = null
+    pendingDelete.value = null
+    if (resolvePendingTaskToggle) resolvePendingTaskToggle(false)
+    resolvePendingTaskToggle = null
+    pendingTaskToggle.value = null
+    if (resolvePendingProjectTaskToggle) resolvePendingProjectTaskToggle(false)
+    resolvePendingProjectTaskToggle = null
+    pendingProjectTaskToggle.value = null
+  }
+
+  const taskToggleDialog = computed(() => {
+    const pending = pendingTaskToggle.value
+    if (!pending) return null
+    return pending.completing
+      ? {
+          title: fa.task.confirmCompleteNamed.replace('{title}', pending.label),
+          body: fa.task.confirmToggleBody,
+          confirmLabel: fa.task.complete,
+        }
+      : {
+          title: fa.task.confirmUncompleteNamed.replace('{title}', pending.label),
+          body: fa.task.confirmToggleBody,
+          confirmLabel: fa.task.uncomplete,
+        }
+  })
 
   const projectTaskToggleDialog = computed(() => {
     const pending = pendingProjectTaskToggle.value
@@ -314,13 +347,54 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
-  function askDelete(pending: PendingDelete): Promise<boolean> {
-    if (resolvePendingProjectTaskToggle) {
-      resolvePendingProjectTaskToggle(false)
-      resolvePendingProjectTaskToggle = null
+  function askTaskToggle(pending: PendingTaskToggle): Promise<boolean> {
+    dismissPendingConfirmDialogs()
+    pendingTaskToggle.value = pending
+    return new Promise((resolve) => {
+      resolvePendingTaskToggle = resolve
+    })
+  }
+
+  function cancelPendingTaskToggle(): void {
+    if (taskToggleBusy.value) return
+    pendingTaskToggle.value = null
+    resolvePendingTaskToggle?.(false)
+    resolvePendingTaskToggle = null
+  }
+
+  async function confirmPendingTaskToggle(): Promise<void> {
+    const pending = pendingTaskToggle.value
+    const resolve = resolvePendingTaskToggle
+    if (!pending || taskToggleBusy.value) {
+      if (!pending) {
+        resolvePendingTaskToggle = null
+        resolve?.(false)
+      }
+      return
     }
-    pendingProjectTaskToggle.value = null
-    if (resolvePendingDelete) resolvePendingDelete(false)
+    taskToggleBusy.value = true
+    try {
+      await toggleComplete(pending.id)
+      pendingTaskToggle.value = null
+      resolvePendingTaskToggle = null
+      resolve?.(actionError.value === null)
+    } finally {
+      taskToggleBusy.value = false
+    }
+  }
+
+  function requestToggleComplete(id: string): void {
+    const task = tasks.value.find((item) => item.id === id)
+    if (!task) return
+    void askTaskToggle({
+      id,
+      label: task.title,
+      completing: task.completedAt === null,
+    })
+  }
+
+  function askDelete(pending: PendingDelete): Promise<boolean> {
+    dismissPendingConfirmDialogs()
     pendingDelete.value = pending
     return new Promise((resolve) => {
       resolvePendingDelete = resolve
@@ -609,12 +683,7 @@ export const useCatalogStore = defineStore('catalog', () => {
   }
 
   function askProjectTaskToggle(pending: PendingProjectTaskToggle): Promise<boolean> {
-    if (resolvePendingDelete) {
-      resolvePendingDelete(false)
-      resolvePendingDelete = null
-    }
-    pendingDelete.value = null
-    if (resolvePendingProjectTaskToggle) resolvePendingProjectTaskToggle(false)
+    dismissPendingConfirmDialogs()
     pendingProjectTaskToggle.value = pending
     return new Promise((resolve) => {
       resolvePendingProjectTaskToggle = resolve
@@ -737,6 +806,8 @@ export const useCatalogStore = defineStore('catalog', () => {
     pendingDelete,
     deleteBusy,
     deleteDialog,
+    taskToggleDialog,
+    taskToggleBusy,
     projectTaskToggleDialog,
     projectTaskToggleBusy,
     tagsByTask,
@@ -748,6 +819,9 @@ export const useCatalogStore = defineStore('catalog', () => {
     createTask,
     updateTask,
     toggleComplete,
+    requestToggleComplete,
+    cancelPendingTaskToggle,
+    confirmPendingTaskToggle,
     requestRemoveTask,
     requestRemoveTasks,
     requestRemoveList,

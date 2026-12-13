@@ -279,6 +279,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       @confirm="catalog.confirmPendingDelete()"
     />
     <ConfirmDialog
+      :open="catalog.taskToggleDialog !== null"
+      :title="catalog.taskToggleDialog?.title ?? ''"
+      :body="catalog.taskToggleDialog?.body ?? ''"
+      :confirm-label="catalog.taskToggleDialog?.confirmLabel ?? fa.task.complete"
+      tone="accent"
+      :busy="catalog.taskToggleBusy"
+      @cancel="catalog.cancelPendingTaskToggle()"
+      @confirm="catalog.confirmPendingTaskToggle()"
+    />
+    <ConfirmDialog
       :open="catalog.projectTaskToggleDialog !== null"
       :title="catalog.projectTaskToggleDialog?.title ?? ''"
       :body="catalog.projectTaskToggleDialog?.body ?? ''"

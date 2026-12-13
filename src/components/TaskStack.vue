@@ -38,7 +38,7 @@ function listOf(task: Task) {
         :selected="selectedIds?.includes(task.id)"
         :can-move-up="reorder && index > 0"
         :can-move-down="reorder && index < tasks.length - 1"
-        @toggle="catalog.toggleComplete(task.id)"
+        @toggle="catalog.requestToggleComplete(task.id)"
         @edit="catalog.openEdit(task.id)"
         @remove="catalog.requestRemoveTask(task.id)"
         @move="catalog.moveTask(task.id, $event, tasks.map((item) => item.id))"
